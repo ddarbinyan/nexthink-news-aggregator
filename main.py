@@ -33,6 +33,8 @@ class NewsArticle:
     published_at: str
     category: str = "NA"
     author: Optional[str] = None
+    summary: str = ""
+    keywords: str = ""
 
 def clean_html(raw_html: str) -> str:
     return BeautifulSoup(raw_html, "html.parser").get_text(separator=" ", strip=True)
@@ -132,7 +134,9 @@ def save_article(db: Session, article: NewsArticle):
         source=article.source,
         published_at=datetime.fromisoformat(article.published_at),
         author=article.author,
-        category=article.category
+        category=article.category,
+        summary=article.summary,
+        keywords=article.keywords
     )
 
     db.add(db_article)
@@ -163,7 +167,10 @@ def main():
         with SessionLocal() as db:
             for article in articles:
                 if not article_exists(db, article.id):
-                    article.category = classify_article(article.content)
+                    analysis = classify_article(article.content)
+                    article.category = analysis.get("category", "Other")
+                    article.summary = analysis.get("summary", "")
+                    article.keywords = analysis.get("keywords", "")
                     
                     if save_article(db, article):
                         index_article(article)

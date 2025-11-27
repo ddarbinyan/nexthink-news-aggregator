@@ -1,5 +1,6 @@
-from sqlalchemy import create_engine, Column, String, Text, DateTime
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy import create_engine, Column, String, DateTime, Text
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
 
 DATABASE_URL = "sqlite:///./news.db"
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
@@ -16,4 +17,6 @@ class Article(Base):
     source = Column(String, nullable=False)
     published_at = Column(DateTime(timezone=True), nullable=False)
     author = Column(String, nullable=True)
-    category = Column(String, nullable=True)
+    category = Column(String)
+    summary = Column(Text, nullable=True)
+    keywords = Column(String, nullable=True)

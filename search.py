@@ -25,8 +25,8 @@ def setup_search_index():
                 "ollama": {
                     "source": "ollama",
                     "url": OLLAMA_EMBEDDINGS_URL,
-                    "model": "nomic-embed-text",
-                    "documentTemplate": "{{doc.title}} : {{doc.content}}"
+                    "model": "mxbai-embed-large",
+                    "documentTemplate": "Title: {{doc.title}} | Summary: {{doc.summary}} | Keywords: {{doc.keywords}} | Category: {{doc.category}}"
                 }
             }
         })
@@ -43,12 +43,14 @@ def index_article(article):
         document = {
             "id": article.id,
             "title": article.title,
-            "content": article.content,
+            # "content": article.content,
             "url": article.url,
             "source": article.source,
             "published_at": datetime.fromisoformat(article.published_at).timestamp(),
             "category": article.category,
-            "author": article.author
+            "author": article.author,
+            "summary": article.summary,
+            "keywords": article.keywords
         }
         
         index.add_documents([document])

@@ -1,6 +1,7 @@
 import os
 import requests
 import logging
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -15,15 +16,18 @@ CATEGORIES = [
 
 OLLAMA_GENERATE_URL = os.getenv("OLLAMA_GENERATE_URL", "http://host.docker.internal:11434/api/generate")
 MODEL = "llama3.2"
-def classify_article(content: str) -> str:
+
+def classify_article(content: str) -> dict:
     prompt = f"""
-    You are a tech news classifier. Categorize the following article content into exactly one of these categories:
-    {', '.join(CATEGORIES)}
+    You are a tech news analyzer. Analyze the following article content and return a JSON object with three fields:
+    1. "category": Exactly one of these categories: {', '.join(CATEGORIES)}.
+    2. "summary": A concise 3-4 sentence summary of the article.
+    3. "keywords": A comma-separated string of 5-10 important keywords or tags.
 
     Article Content:
-    {content}
+    {content[:5000]}
 
-    Return ONLY the category name. The category should only be one of the categories listed above. Do not add any explanation or extra text.
+    Return ONLY the valid JSON object. Do not add any explanation or extra text.
     """
 
     try:
@@ -32,19 +36,29 @@ def classify_article(content: str) -> str:
             json={
                 "model": MODEL,
                 "prompt": prompt,
-                "stream": False
+                "stream": False,
+                "format": "json"
             },
         )
         response.raise_for_status()
-        category = response.json().get("response", "").strip()
-        logger.info(f"Classification result: {category}")
+        result_json = response.json().get("response", "{}")
         
-        for cat in CATEGORIES:
-            if cat.lower() in category.lower():
-                return cat
-
-        return "Other"
+        try:
+            data = json.loads(result_json)
+            category = data.get("category", "Other")
+            found_cat = "Other"
+            for cat in CATEGORIES:
+                if cat.lower() in category.lower():
+                    found_cat = cat
+                    break
+            data["category"] = found_cat
+            
+            return data
+            
+        except json.JSONDecodeError:
+            logger.error(f"Failed to parse JSON from Ollama: {result_json}")
+            return {"category": "Other", "summary": "", "keywords": ""}
 
     except requests.exceptions.RequestException as e:
         logger.error(f"Classification failed: {e}")
-        return "Other"
+        return {"category": "Other", "summary": "", "keywords": ""}
