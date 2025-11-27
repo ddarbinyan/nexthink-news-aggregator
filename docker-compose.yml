@@ -5,3 +5,21 @@ services:
     volumes: 
       - .:/app
     restart: unless-stopped
+    # environment:
+    #   - OLLAMA_URL=http://ollama:11434/api/generate
+    # depends_on:
+    #   - ollama
+
+#   ollama:
+#     image: ollama/ollama:latest
+#     container_name: ollama
+#     volumes:
+#       - ollama_data:/root/.ollama
+#     ports:
+#       - "11434:11434"
+#     entrypoint: /bin/sh
+#     command: -c "/bin/ollama serve & pid=$$!; sleep 5; ollama pull llama3.2; wait $$pid"
+#     restart: unless-stopped
+
+# volumes:
+#   ollama_data:
