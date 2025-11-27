@@ -2,24 +2,40 @@ services:
   app:
     build: .
     container_name: news-aggregator
-    volumes: 
+    volumes:
       - .:/app
-    restart: unless-stopped
-    # environment:
-    #   - OLLAMA_URL=http://ollama:11434/api/generate
+    environment:
+    #   - OLLAMA_GENERATE_URL=http://ollama:11434/api/generate
+    #   - OLLAMA_EMBEDDINGS_URL=http://ollama:11434/api/embeddings
+      - MEILI_URL=http://meilisearch:7700
+      - MEILI_MASTER_KEY=9p5mz1YrNacw2lwJVtTJx7juP9Pm_cshILzeXIkNnv0
     # depends_on:
     #   - ollama
+    #   - meilisearch
+    restart: unless-stopped
 
-#   ollama:
-#     image: ollama/ollama:latest
-#     container_name: ollama
-#     volumes:
-#       - ollama_data:/root/.ollama
-#     ports:
-#       - "11434:11434"
-#     entrypoint: /bin/sh
-#     command: -c "/bin/ollama serve & pid=$$!; sleep 5; ollama pull llama3.2; wait $$pid"
-#     restart: unless-stopped
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: ollama
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   ports:
+  #     - "11434:11434"
+  #   entrypoint: /bin/sh
+  #   command: -c "/bin/ollama serve & pid=$$!; sleep 5; ollama pull llama3.2; ollama pull nomic-embed-text; wait $$pid"
+  #   restart: unless-stopped
 
-# volumes:
-#   ollama_data:
+  meilisearch:
+    image: getmeili/meilisearch:v1.16
+    container_name: meilisearch
+    ports:
+      - "7700:7700"
+    volumes:
+      - ./meili_data:/meili_data
+    environment:
+      - MEILI_MASTER_KEY=9p5mz1YrNacw2lwJVtTJx7juP9Pm_cshILzeXIkNnv0
+    restart: unless-stopped
+
+volumes:
+  # ollama_data:
+  meili_data:
