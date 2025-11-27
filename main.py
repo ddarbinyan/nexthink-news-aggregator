@@ -3,6 +3,7 @@ import os
 import signal
 import time
 import hashlib
+import requests
 from urllib.parse import urlparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -47,6 +48,20 @@ def get_source(url: str) -> str:
     except:
         return "Unknown"
 
+def fetch_reddit_content(url: str) -> str:
+    try:
+        response = requests.get(url, headers={'User-Agent': USER_AGENT}, timeout=10)
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.content, 'html.parser')
+            paragraphs = soup.find_all('p')
+            text = ' '.join([p.get_text() for p in paragraphs])
+            
+            return text 
+    except Exception as e:
+        logger.warning(f"Failed to fetch content from {url}: {e}")
+    
+    return ""
+
 def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
     try:
         feed = feedparser.parse(url, agent=USER_AGENT)
@@ -61,6 +76,17 @@ def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
                     raw_content = entry.summary
                 elif hasattr(entry, 'description'):
                     raw_content = entry.description
+                
+                if is_reddit:
+                    soup = BeautifulSoup(raw_content, 'html.parser')
+                    external_link_tag = soup.find('a', string='[link]')
+                    
+                    real_content = raw_content
+                    if external_link_tag and external_link_tag.get('href'):
+                        external_url = external_link_tag['href']
+                        real_content = fetch_reddit_content(external_url)
+                    
+                    raw_content = f"{entry.title}\n\n{real_content}"
 
                 articles.append(NewsArticle(
                     id=hashlib.md5(entry.link.encode()).hexdigest(),
