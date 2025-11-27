@@ -13,9 +13,8 @@ CATEGORIES = [
     "Other"
 ]
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434/api/generate")
+OLLAMA_GENERATE_URL = os.getenv("OLLAMA_GENERATE_URL", "http://host.docker.internal:11434/api/generate")
 MODEL = "llama3.2"
-
 def classify_article(content: str) -> str:
     prompt = f"""
     You are a tech news classifier. Categorize the following article content into exactly one of these categories:
@@ -29,7 +28,7 @@ def classify_article(content: str) -> str:
 
     try:
         response = requests.post(
-            OLLAMA_URL,
+            OLLAMA_GENERATE_URL,
             json={
                 "model": MODEL,
                 "prompt": prompt,
@@ -48,7 +47,4 @@ def classify_article(content: str) -> str:
 
     except requests.exceptions.RequestException as e:
         logger.error(f"Classification failed: {e}")
-        return "Other"
-    except Exception as e:
-        logger.error(f"Unexpected error during classification: {e}")
         return "Other"
