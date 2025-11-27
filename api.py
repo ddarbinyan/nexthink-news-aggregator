@@ -11,6 +11,10 @@ MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
 def get_client():
     return meilisearch.Client(MEILI_URL, MEILI_MASTER_KEY)
 
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
 @app.get("/search")
 def search_articles(
     q: Optional[str] = Query(None, description="Search query"),
