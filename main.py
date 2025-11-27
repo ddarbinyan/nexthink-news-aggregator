@@ -12,6 +12,7 @@ import feedparser
 from bs4 import BeautifulSoup
 from sqlalchemy.orm import Session
 from database import SessionLocal, Article, engine, Base
+from classifier import classify_article
 
 SUBREDDITS = ["technology"]
 RSS_FEEDS = ["https://techcrunch.com/feed/"]
@@ -29,6 +30,7 @@ class NewsArticle:
     url: str
     source: str
     published_at: str
+    category: str
     author: Optional[str] = None
 
 def clean_html(raw_html: str) -> str:
@@ -95,6 +97,7 @@ def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
                     url=entry.link,
                     source=get_source(entry.link),
                     published_at=get_date(entry),
+                    category=classify_article(clean_html(raw_content)),
                     author=entry.get('author'),
                 ))
             except Exception:
@@ -130,7 +133,7 @@ def save_article(db: Session, article: NewsArticle):
         source=article.source,
         published_at=datetime.fromisoformat(article.published_at),
         author=article.author,
-        category="NA"
+        category=article.category
     )
 
     db.add(db_article)
@@ -161,7 +164,7 @@ def main():
             for article in articles:
                 if save_article(db, article):
                     new_articles += 1
-                    logger.info(f"Saved to DB: [{article.url}] {article.title}")
+                    logger.info(f"Saved to DB: [{article.url}] {article.title} ({article.category})")
         
         logger.info(f"Fetched {new_articles} new articles. Sleeping for {POLL_INTERVAL}s...")
         
