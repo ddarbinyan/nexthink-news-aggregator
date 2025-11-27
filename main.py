@@ -15,8 +15,8 @@ from database import SessionLocal, Article, engine, Base
 from classifier import classify_article
 from search import setup_search_index, index_article
 
-SUBREDDITS = ["technology"]
-RSS_FEEDS = ["https://techcrunch.com/feed/"]
+SUBREDDITS = ["technology", "netsec"]
+RSS_FEEDS = ["https://techcrunch.com/feed/", "https://feeds.arstechnica.com/arstechnica/index", "https://www.theverge.com/rss/index.xml"]
 USER_AGENT = os.getenv("USER_AGENT", "nexthink-news-aggregator/1.0")
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", "600"))
 
