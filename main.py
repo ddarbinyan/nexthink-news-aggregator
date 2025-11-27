@@ -6,10 +6,11 @@ import hashlib
 from urllib.parse import urlparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
-
 from typing import List, Optional
 import feedparser
 from bs4 import BeautifulSoup
+from sqlalchemy.orm import Session
+from database import SessionLocal, Article, engine, Base
 
 SUBREDDITS = ["technology"]
 RSS_FEEDS = ["https://techcrunch.com/feed/"]
@@ -90,10 +91,31 @@ def fetch_cycle() -> List[NewsArticle]:
         
     return all_articles
 
-def main():
-    seen_ids = set()
-    running = True
+def save_article(db: Session, article: NewsArticle):
+    article_exists = db.query(Article.id).filter(Article.id == article.id).first()
+    if article_exists:
+        return False
+
+    db_article = Article(
+        id=article.id,
+        title=article.title,
+        content=article.content,
+        url=article.url,
+        source=article.source,
+        published_at=datetime.fromisoformat(article.published_at),
+        author=article.author,
+        category="NA"
+    )
+
+    db.add(db_article)
+    db.commit()
     
+    return True
+
+def main():
+    running = True
+    Base.metadata.create_all(bind=engine)
+
     def stop(signum, frame):
         nonlocal running
         running = False
@@ -109,11 +131,11 @@ def main():
         articles = fetch_cycle()
         
         new_articles = 0
-        for article in articles:
-            if article.id not in seen_ids:
-                seen_ids.add(article.id)
-                new_articles += 1
-                logger.info(f"[{article.url}] {article.title}")
+        with SessionLocal() as db:
+            for article in articles:
+                if save_article(db, article):
+                    new_articles += 1
+                    logger.info(f"Saved to DB: [{article.url}] {article.title}")
         
         logger.info(f"Fetched {new_articles} new articles. Sleeping for {POLL_INTERVAL}s...")
         
