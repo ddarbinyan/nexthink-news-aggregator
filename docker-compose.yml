@@ -2,4 +2,6 @@ services:
   app:
     build: .
     container_name: news-aggregator
+    volumes: 
+      - .:/app
     restart: unless-stopped
