@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from sqlalchemy.orm import Session
 from database import SessionLocal, Article, engine, Base
 from classifier import classify_article
+from search import setup_search_index, index_article
 
 SUBREDDITS = ["technology"]
 RSS_FEEDS = ["https://techcrunch.com/feed/"]
@@ -154,6 +155,7 @@ def main():
     signal.signal(signal.SIGTERM, stop)
 
     logger.info("Starting...")
+    setup_search_index()
     
     while running:
         logger.info("Fetching new articles...")
