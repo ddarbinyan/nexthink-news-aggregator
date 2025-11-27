@@ -31,7 +31,7 @@ class NewsArticle:
     url: str
     source: str
     published_at: str
-    category: str
+    category: str = "NA"
     author: Optional[str] = None
 
 def clean_html(raw_html: str) -> str:
@@ -98,7 +98,6 @@ def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
                     url=entry.link,
                     source=get_source(entry.link),
                     published_at=get_date(entry),
-                    category=classify_article(clean_html(raw_content)),
                     author=entry.get('author'),
                 ))
             except Exception:
@@ -121,11 +120,10 @@ def fetch_cycle() -> List[NewsArticle]:
         
     return all_articles
 
-def save_article(db: Session, article: NewsArticle):
-    article_exists = db.query(Article.id).filter(Article.id == article.id).first()
-    if article_exists:
-        return False
+def article_exists(db: Session, article_id: str) -> bool:
+    return db.query(Article.id).filter(Article.id == article_id).first() is not None
 
+def save_article(db: Session, article: NewsArticle):
     db_article = Article(
         id=article.id,
         title=article.title,
@@ -164,9 +162,13 @@ def main():
         new_articles = 0
         with SessionLocal() as db:
             for article in articles:
-                if save_article(db, article):
-                    new_articles += 1
-                    logger.info(f"Saved to DB: [{article.url}] {article.title} ({article.category})")
+                if not article_exists(db, article.id):
+                    article.category = classify_article(article.content)
+                    
+                    if save_article(db, article):
+                        index_article(article)
+                        new_articles += 1
+                        logger.info(f"Saved & Indexed: [{article.url}] {article.title} ({article.category})")
         
         logger.info(f"Fetched {new_articles} new articles. Sleeping for {POLL_INTERVAL}s...")
         
