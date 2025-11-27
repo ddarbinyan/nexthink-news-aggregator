@@ -11,6 +11,7 @@ services:
       # - OLLAMA_EMBEDDINGS_URL=http://ollama:11434/api/embeddings
     depends_on:
       - meilisearch
+      # - ollama
     restart: unless-stopped
 
   api:
@@ -28,6 +29,7 @@ services:
       # - OLLAMA_EMBEDDINGS_URL=http://ollama:11434/api/embedd
     depends_on:
       - meilisearch
+      # - ollama
     restart: unless-stopped
 
   # ollama:
