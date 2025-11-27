@@ -1,0 +1,116 @@
+import logging
+import os
+import signal
+import time
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from typing import List, Optional
+import feedparser
+from bs4 import BeautifulSoup
+
+SUBREDDITS = ["technology"]
+RSS_FEEDS = ["https://techcrunch.com/feed/"]
+USER_AGENT = os.getenv("USER_AGENT", "nexthink-news-aggregator/1.0")
+POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", "600"))
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+@dataclass
+class NewsArticle:
+    id: str
+    title: str
+    content: str
+    url: str
+    published_at: str
+    author: Optional[str] = None
+
+def clean_html(raw_html: str) -> str:
+    return BeautifulSoup(raw_html, "html.parser").get_text(separator=" ", strip=True)
+
+def get_date(entry) -> str:
+    ts = entry.get('updated_parsed') or entry.get('published_parsed')
+    if ts:
+        return datetime(*ts[:6], tzinfo=timezone.utc).isoformat()
+    
+    return datetime.now(timezone.utc).isoformat()
+
+def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
+    try:
+        feed = feedparser.parse(url, agent=USER_AGENT)
+        articles = []
+        
+        for entry in feed.entries:
+            try:
+                raw_content = ""
+                if hasattr(entry, 'content'):
+                    raw_content = entry.content[0].value
+                elif hasattr(entry, 'summary'):
+                    raw_content = entry.summary
+                elif hasattr(entry, 'description'):
+                    raw_content = entry.description
+
+                articles.append(NewsArticle(
+                    id=hashlib.md5(entry.link.encode()).hexdigest(),
+                    title=entry.title,
+                    content=clean_html(raw_content),
+                    url=entry.link,
+                    published_at=get_date(entry),
+                    author=entry.get('author'),
+                ))
+            except Exception:
+                continue
+        
+        return articles
+    except Exception as e:
+        logger.error(f"Failed to fetch article from {url}: {e}")
+        return []
+
+def fetch_cycle() -> List[NewsArticle]:
+    all_articles = []
+    
+    for sub in SUBREDDITS:
+        url = f"https://www.reddit.com/r/{sub}/new/.rss"
+        all_articles.extend(fetch_feed(url, True))
+
+    for url in RSS_FEEDS:
+        all_articles.extend(fetch_feed(url, False))
+        
+    return all_articles
+
+def main():
+    seen_ids = set()
+    running = True
+    
+    def stop(signum, frame):
+        nonlocal running
+        running = False
+        logger.info("Stopping...")
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+
+    logger.info("Starting...")
+    
+    while running:
+        logger.info("Fetching new articles...")
+        articles = fetch_cycle()
+        
+        new_articles = 0
+        for article in articles:
+            if article.id not in seen_ids:
+                seen_ids.add(article.id)
+                new_articles += 1
+                logger.info(f"[{article.url}] {article.title}")
+        
+        logger.info(f"Fetched {new_articles} new articles. Sleeping for {POLL_INTERVAL}s...")
+        
+        for _ in range(POLL_INTERVAL):
+            if not running:
+                break
+            time.sleep(1)
+
+if __name__ == "__main__":
+    main()
