@@ -3,6 +3,7 @@ import os
 import signal
 import time
 import hashlib
+from urllib.parse import urlparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -24,6 +25,7 @@ class NewsArticle:
     title: str
     content: str
     url: str
+    source: str
     published_at: str
     author: Optional[str] = None
 
@@ -36,6 +38,13 @@ def get_date(entry) -> str:
         return datetime(*ts[:6], tzinfo=timezone.utc).isoformat()
     
     return datetime.now(timezone.utc).isoformat()
+
+def get_source(url: str) -> str:
+    try:
+        domain = urlparse(url).netloc
+        return domain.replace("www.", "").split(".")[0].capitalize()
+    except:
+        return "Unknown"
 
 def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
     try:
@@ -57,6 +66,7 @@ def fetch_feed(url: str, is_reddit: bool = False) -> List[NewsArticle]:
                     title=entry.title,
                     content=clean_html(raw_content),
                     url=entry.link,
+                    source=get_source(entry.link),
                     published_at=get_date(entry),
                     author=entry.get('author'),
                 ))
